@@ -3,7 +3,7 @@ message: "If you use this code or data, please cite the paper."
 authors:
   - family-names: Tasdemir
     given-names: Berk Burak
-    email: berkt@stanford.edu
+    email: tasdemir.berkburak@gmail.com
 title: "Recognizing the Template: How Repeated Prompts Inflate Reply-Length Prediction for LLM Scheduling"
 version: 1.0.0
 date-released: 2026-12-30

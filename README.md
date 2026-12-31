@@ -1,7 +1,7 @@
 # Recognizing the Template: How Repeated Prompts Inflate Reply-Length Prediction for LLM Scheduling
 
 Code, experiment scripts and results for the paper by Berk Burak Tasdemir
-(Independent researcher, <berkt@stanford.edu>).
+(Independent researcher, <tasdemir.berkburak@gmail.com>).
 
 ## Layout
 
