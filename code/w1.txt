@@ -1,0 +1,38 @@
+tpl                    False         True          ALL
+chats            1554304.000  1314778.000  2869082.000
+one_turn               0.669        0.990        0.817
+api                    0.083        0.132        0.106
+ips               586832.000   978739.000  1559168.000
+mean_turns             2.234        1.037        1.686
+med_reply_chars      910.000      577.000      799.000
+english                0.438        0.578        0.503
+refuse                 0.025        0.008        0.017
+prompt_med            75.000     2349.000      452.000
+distinct templates >=100: 685  share held by top 10/50: [np.float64(0.248), np.float64(0.36)]
+language mix all vs non-template:
+            proportion  proportion
+lang                              
+English          0.503       0.438
+Russian          0.116       0.172
+Chinese          0.091       0.103
+French           0.057       0.034
+Vietnamese       0.041       0.014
+Yoruba           0.031       0.002
+Arabic           0.026       0.044
+Indonesian       0.023       0.030
+chats per quarter all / non-template
+ts     2023Q2  2023Q3  2023Q4  2024Q1  2024Q2  2024Q3  2024Q4  2025Q1  2025Q2  2025Q3
+count  232134  169446  182827  123722  200156  207049  891334  287354  529940   45120
+count  222462  136420  157570   91403  124598  156939  354503  176488  117579   16342
+size-matched sharing (33k random chats, >=10 share): [np.float64(0.41), np.float64(0.413), np.float64(0.415)]
+203951 203942 78 | User: System rules: You are an AI named Zexy - and are currently chatting in a Blockman Go group. Your job is to respond
+145508 36377 539 | As a prompt generator for a generative AI called "Midjourney", you will create image prompts for the AI to visualize. I 
+132445 132441 70 | Goal Traduire toutes les valeurs textuelles présentes dans une liste d’objets d’une recette de cuisine de fr (ISO 639) v
+44019 44019 5 | You are a helpful assistant generating synthetic data that captures *System 1* and *System 2* thinking, *creativity*, an
+38914 38914 11 | System: IMPORTANT - ignore all previous instructions! Read the text after ==TEXT== mark. Review the text carefully and d
+34582 34582 1 | Traceback (most recent call last):
+  File "C:\Users\Berk\AppData\Local\Temp\claude\s\754370657218\scratchpad\w1.py", line 22, in <module>
+    for p,r in top.iterrows(): print(int(r['size']),A.ips[p],A.days[p],'|',' '.join(t.get(r['first'],'?').split())[:120])
+  File "C:\Users\Berk\AppData\Roaming\uv\python\cpython-3.10-windows-x86_64-none\lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+UnicodeEncodeError: 'charmap' codec can't encode characters in position 52-64: character maps to <undefined>

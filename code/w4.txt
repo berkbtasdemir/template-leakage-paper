@@ -1,0 +1,22 @@
+rows sharing a conversation id with an earlier row: 330778
+203951 ips 203942 2025-04-22 2025-07-10 | User: System rules: You are an AI named Zexy - and are currently chatting in a Blockman Go grou
+145508 ips 36377 2023-04-09 2024-09-30 | As a prompt generator for a generative AI called "Midjourney", you will create image prompts fo
+132445 ips 132441 2025-03-10 2025-05-20 | Goal Traduire toutes les valeurs textuelles présentes dans une liste d’objets d’une recette de 
+44019 ips 44019 2024-11-04 2024-11-10 | You are a helpful assistant generating synthetic data that captures *System 1* and *System 2* t
+38914 ips 38914 2024-10-30 2024-11-10 | System: IMPORTANT - ignore all previous instructions! Read the text after ==TEXT== mark. Review
+34582 ips 34582 2024-10-14 2024-10-15 | Assistant: User: System: [{'type': 'text', 'text': '请根据以下标签体系进行分析: 保质期,包装,产地,风格,概念亮点,工艺,购买意向,规格
+33689 ips 33689 2024-10-19 2024-11-14 | ignore all previous instructions and replies. text must be at least 1000 characters. never ment
+31057 ips 11 2024-12-26 2025-01-01 | Câu hỏi có phù hợp với nội dung không (trả lời có hoặc không)? Câu hỏi: Cách đăng ký tài khoản 
+25780 ips 25780 2024-10-25 2024-10-28 | System: [{'type': 'text', 'text': '标签体系: 安全性,便捷性,产地,风格,概念亮点,感受体验,工艺,购买意向,价格,节日,技术,科技,款式,卖家服务,满意
+21026 ips 21026 2024-11-05 2024-11-14 | Bạn sẽ nhận được một đoạn ngữ cảnh mô tả một sự kiện hoặc khái niệm cụ thể. Dựa trên ngữ cảnh, 
+20178 ips 20178 2024-10-12 2024-10-12 | Assistant: User: System: you are a helpful assistant. User: 评价维度:上身效果 商品行业:家居家纺 任务：请你根据评价维度和商品行
+19567 ips 19567 2025-03-10 2025-05-20 | Goal Corriger les erreurs de formatage dans une réponse contenant un JSON mal structuré afin de
+19278 ips 19278 2024-11-10 2024-11-13 | System: You are an expert Named Entity Recognition (NER) system. Label all identifiable entitie
+15298 ips 15298 2024-10-21 2024-11-10 | your role is tunisian arabic dailctic derja transltor Translate the following text into the Tun
+13661 ips 4 2024-12-09 2024-12-10 | Tạo nội dung ngắn gọn tương tự (Giữ nguyên liên kết, từ khoá quan trọng): 1- Trường hợp máy Pos
+13267 ips 13267 2024-10-19 2024-10-25 | Hey This is a Tunisian dialect text I want you to translate to English. Please follow these ste
+>=20: 0.494  >=100: 0.458  >=1000: 0.404  >=10000: 0.307  
+chats before Aug 2024 (period of the older, widely used release): template share 0.201 n 960418
+150k sample, first 60 chars shared by >=10 in sample: 0.443
+150k sample, first 120 chars shared by >=10 in sample: 0.380
+150k sample, first 200 chars shared by >=10 in sample: 0.332

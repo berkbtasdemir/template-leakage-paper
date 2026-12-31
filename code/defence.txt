@@ -1,0 +1,23 @@
+3. LOOKUP BASELINE (average training length for the same opening, else overall average)
+ssjf
+          lookup_all  model_all  lookup_templated  model_templated
+arm                                                               
+random          0.54      0.625             0.713            0.682
+template         NaN      0.363             0.000            0.340
+  lookup reaches 105 % of the model on templated chats, random split
+ltr
+          lookup_all  model_all  lookup_templated  model_templated
+arm                                                               
+random         0.597      0.673             0.713            0.734
+template         NaN      0.466             0.000            0.486
+  lookup reaches 97 % of the model on templated chats, random split
+
+5. QUEUE SIMULATION: average waiting time saved vs first-come-first-served (one server, busy 90% of the time)
+  ssjf {'random': '41%', 'perfect': '46%', 'template': '28%'}
+  ltr {'random': '53%', 'perfect': '61%', 'template': '44%'}
+
+6. HOW MANY CHATS SHARE AN OPENING, by length of opening (this 60K sample)
+  first 30: shared by >=3 chats 75%, by >=10 72% of all chats
+  first 60: shared by >=3 chats 68%, by >=10 65% of all chats
+  first 100: shared by >=3 chats 63%, by >=10 61% of all chats
+  first 200: shared by >=3 chats 54%, by >=10 52% of all chats

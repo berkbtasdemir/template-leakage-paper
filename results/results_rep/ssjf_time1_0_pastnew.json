@@ -1,0 +1,1 @@
+{"name": "ssjf", "fold": 0, "arm": "pastnew", "mode": "time", "split": 1, "tau": 0.36680065080885216, "tau_human": 0.3394037167891682, "tau_template": 0.38373420070494946, "overlap": 0.0, "distinct": 1700, "template_share": 0.632, "sec": 219, "MAE": 94.31662280407281, "R2": 0.33699984428051155}

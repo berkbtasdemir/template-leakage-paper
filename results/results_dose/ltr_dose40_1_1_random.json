@@ -1,0 +1,1 @@
+{"name": "ltr", "fold": 1, "arm": "random", "mode": "dose40_", "split": 1, "tau": 0.5823535455540365, "tau_human": 0.5179374033361479, "tau_template": 0.6632583583699778, "share": 0.4, "train_share": 0.4, "overlap": 0.432, "distinct": 1485, "template_share": 0.4, "sec": 309}

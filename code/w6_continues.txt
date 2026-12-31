@@ -1,0 +1,4 @@
+## continues n=60000 template share 0.47 base 0.194; score = AUC, all | human-like test chats only
+random              nearest-neighbour 0.843 | 0.725  linear text 0.902 | 0.771  simple features 0.864 | 0.709
+user-separated      nearest-neighbour 0.829 | 0.708  linear text 0.888 | 0.754  simple features 0.854 | 0.699
+template-separated  nearest-neighbour 0.780 | 0.722  linear text 0.886 | 0.769  simple features 0.810 | 0.708

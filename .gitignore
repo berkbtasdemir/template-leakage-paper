@@ -1,0 +1,11 @@
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+__pycache__/
+*.pyc
+venv*/
+hf_cache/
+*.parquet
+*.npz

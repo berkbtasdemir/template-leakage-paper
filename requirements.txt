@@ -1,0 +1,10 @@
+# Core dependencies for the experiment and aggregation scripts.
+# Predictor training additionally needs the requirements of the pinned
+# upstream repositories (see README.md).
+numpy
+scipy
+pandas
+scikit-learn
+requests
+pyarrow
+transformers

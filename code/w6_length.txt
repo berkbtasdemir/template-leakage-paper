@@ -1,0 +1,4 @@
+## length n=60000 template share 0.47 base 6.168; score = R2, all | human-like test chats only
+random              nearest-neighbour 0.622 | 0.228  linear text 0.737 | 0.487  simple features 0.575 | 0.255
+user-separated      nearest-neighbour 0.450 | 0.161  linear text 0.641 | 0.457  simple features 0.477 | 0.243
+template-separated  nearest-neighbour 0.224 | 0.207  linear text 0.383 | 0.478  simple features 0.091 | 0.254

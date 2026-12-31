@@ -1,0 +1,1 @@
+{"name": "ssjf", "fold": 0, "arm": "template", "mode": "dose40_", "split": 1, "tau": 0.43683622245229403, "tau_human": 0.5043349734667855, "tau_template": 0.3928471295741417, "share": 0.4, "train_share": 0.4, "overlap": 0.0, "distinct": 1795, "template_share": 0.4, "sec": 213, "MAE": 94.01870597344919, "R2": 0.39920030467856393}

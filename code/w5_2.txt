@@ -1,0 +1,8 @@
+random 0.7572
+random 0.7589
+random 0.7598
+random 0.7542
+separated 0.1938
+separated 0.5517
+separated 0.3365
+separated 0.3281

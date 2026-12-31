@@ -1,0 +1,292 @@
+\documentclass[10pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx,xurl}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\makeatletter\newcommand{\rows}[1]{\@@input #1 }\makeatother
+\setlength{\emergencystretch}{2em}\setlength{\belowcaptionskip}{5pt}
+\title{Recognizing the Template:\\ How Repeated Prompts Inflate Reply-Length Prediction for LLM Scheduling}
+\author{Berk Burak Tasdemir\\ Independent researcher\\ \texttt{berkt@stanford.edu}}
+\date{December 30, 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Schedulers for large language models can serve short replies first if they can predict reply length from the prompt. Such predictors are usually tested on random splits of chat logs. These logs contain prompt templates: the same instructions sent many times with different inputs. We ask how much of a predictor's score depends on having seen the test prompt's template in training. We retrain three published predictors (SSJF, LTR and PARS) on WildChat-4.8M and compare random splits with splits that keep each template on one side. Over five splits, rank correlation with true length falls by 48\%, 37\% and 43\% on average. Our sample is template-heavy: 67\% of it has a common template, against 46\% in the full log, so these losses are larger than for a typical sample from the log. A lookup table that returns the mean training length for a template reaches 98--103\% of the trained models' score on templated chats. In a preset past-to-future test, blending a model with a running average of past replies to the same opening raises $\tau$ from 0.39 to 0.50 for SSJF and from 0.54 to 0.64 for LTR; the template-resampled 95\% interval for the LTR gain includes zero, and its simulated queue saving rises only from 44\% to 46\%. Adding five chats per test template wins back 66\% of the loss for SSJF and 78\% for LTR, but that test uses one split and two predictors. On LMSYS-Chat-1M, where templates are rarer, the loss is 13--16\%, below the 25\% bar we fixed in advance. With replies from a second model, SSJF and LTR lose 42\% and 39\%, while a linear predictor from the replying model's hidden state loses 13\% in this one test; we do not show that hidden states alone explain the difference. Under a stricter 200-character template rule the SSJF loss falls to 23\%, so the size of the effect is not robust to the template definition (checked for SSJF only). We recommend reporting a template-separated score and a template-lookup baseline next to the random-split score.
+\end{abstract}
+
+\noindent\textbf{Keywords:} LLM serving, output length prediction, shortest-job-first scheduling, data leakage, evaluation
+
+\section{Introduction}
+
+Serving systems for large language models (LLMs) often process requests in arrival order, so a short reply can wait behind a long one. Serving short jobs first reduces the average wait, but the length of a reply is unknown until it is written. A line of work therefore trains a small model to predict length, or relative length, from the prompt \citep{jin2023s3,zheng2023perception,qiu2024ssjf,fu2024ltr,shahout2024trail,tao2025pars}.
+
+These predictors are commonly evaluated on held-out prompts drawn at random from the same log as the training prompts. That is a fair test if prompts are independent. In chat logs they are not. Many come from programs that send one fixed instruction with a different input each time. In WildChat-4.8M, 46\% of conversations open with the same 60 characters as at least 99 others. Under a random split, most of these templates appear in both training and test data. A predictor can then score well by recognizing a template and recalling how long its replies usually are.
+
+Whether that is a flaw depends on the question. A random-split score describes the log's own mix of familiar and new prompts, not repeated prompts alone: it rewards recall of templates seen in training and also, to a lesser extent, judging prompts whose opening was not seen (Section~\ref{sec:main}). If the question is how well a predictor handles new prompts, or prompts arriving after a period of template turnover, a random split alone gives the wrong answer. A single random-split score does not say which question it answers.
+
+We measure the difference. We retrain three published predictors under two conditions that share the same test chats and training-set size. In one, training chats are drawn at random. In the other, no test template appears in training. Our findings are:
+\begin{itemize}
+\item On WildChat, new templates cost the predictors 37\% to 48\% of their rank correlation. Chats without a common template are nearly unaffected. Prompts in Latin script lose less, 31\% to 37\%, and other scripts much more (Section~\ref{sec:main}).
+\item The predictors mostly learn which template a prompt belongs to. A lookup table matches them on templated chats, and within a template they order pairs only slightly better than chance (Section~\ref{sec:why}).
+\item Most of the loss comes from not having seen the template. Five training chats per test template win back 66\% of it for SSJF and 78\% for LTR (Section~\ref{sec:few}).
+\item The effect is much smaller on LMSYS-Chat-1M and missed our preset bar there. The loss grows with the share of templated chats (Sections~\ref{sec:lmsys} and~\ref{sec:dose}).
+\item In a single-server queue, WildChat savings shrink but do not vanish. On LMSYS they hardly change (Section~\ref{sec:queue}).
+\item Training on the past and testing on the future also lowers scores, even though old uses of test templates were allowed (one split, two predictors; Section~\ref{sec:time}).
+\item With replies from a second LLM, two text-based predictors lose about 40\%, while one that reads the LLM's hidden state loses 13\% in this one test. We do not show that the hidden state alone explains the difference (Section~\ref{sec:qwen}).
+\item In a preset past-to-future test, blending a trained model with a running average of past replies to the same opening raises $\tau$ for SSJF and LTR, but the LTR interval includes zero and its queue saving rises only from 44\% to 46\%. The larger gains in an exploratory check on all five splits should be read with that in mind (Section~\ref{sec:blend}).
+\end{itemize}
+
+We do not claim that the published results of these systems are wrong. None of the three papers used WildChat. Our claim is that a random-split score alone does not show whether a length predictor works on prompts it has not seen.
+
+\section{Related Work}
+
+\paragraph{Reply-length prediction.} Prompt-only predictors read the prompt: S$^3$ \citep{jin2023s3} classifies replies into length buckets, SSJF \citep{qiu2024ssjf} fits a BERT regression, LTR \citep{fu2024ltr} trains an OPT model with a listwise ranking loss, and PARS \citep{tao2025pars} trains BERT on pairs. Other approaches use the LLM itself for an estimate \citep{zheng2023perception} or read its internal states \citep{shahout2024trail,yan2026leap}. Our positive contribution is not a new predictor but a measurement: on a template-heavy log, random-split scores for prompt-only predictors fall sharply when test templates are held out, a lookup table matches them when templates are familiar, and a simple past-reply blend recovers part of the loss. We test a simple hidden-state predictor, but not TRAIL or LEAP.
+
+\paragraph{Generalization of length predictors.} Earlier work tests transfer between datasets. \citet{fu2024ltr} report that Kendall's $\tau$ falls from 0.54 to 0.45 when a predictor trained on ShareGPT is tested on LMSYS-Chat-1M, and from 0.62 to 0.40 in the other direction. Clairvoyant \citep{sundaresan2026clairvoyant} also loses accuracy between datasets. LEAP \citep{yan2026leap} studies shifts in domain and language and adapts online. \citet{li2026beyond} argue that prediction-driven policies are fragile when workloads shift. \citet{shi2026limits} argue that current benchmarks confuse predictor quality with task difficulty, and trace the problem to randomness in generation. LEAP also excludes repeated prompts when it splits its data, but does not report what that changes. We study a shift inside one dataset, where a random split hides it, and Section~\ref{sec:main} shows that removing repeated prompts leaves most of the overlap in place.
+
+\paragraph{Prediction from similar past requests.} SageSched \citep{gan2026sagesched} skips training and predicts length from past requests with similar prompts, and the Past-Future scheduler \citep{gong2025pastfuture} uses past and future request information for serving under service-level guarantees. Our lookup table and the blend in Section~\ref{sec:blend} are much simpler uses of the same idea, which we do not claim as new. Magnus \citep{cheng2024magnus} likewise targets fixed-instruction application traffic, where repeated instruction templates are part of the workload; that setting is exactly where a random split can reward template recall.
+
+\paragraph{Overlap between training and test data.} \citet{lewis2020overlap} show that question-answering models score far lower on questions that do not overlap with training data. \citet{lee2021dedup} find near-duplicates in standard language-model corpora, including across splits. \citet{babl2025ner} find that random splits overstate named entity recognition when test entities appear in training. The closest study to ours is outside LLMs: \citet{shafin2026grid} predict the runtime of grid jobs and report $R^2=0.70$ under a random split but 0.21 for programs not seen in training. \citet{kapoor2022leakage} survey data leakage across scientific fields, and WILDS \citep{koh2020wilds} promotes splits that hold out whole groups. Our template-separated split applies the same principle to LLM reply length, and we do not claim the principle as new.
+
+\paragraph{Templates in WildChat.} The templates themselves are known. \citet{naous2025flipping} found one template in 81,196 conversations, removed near-duplicates and split by user before training user simulators. \citet{hicke2026adopt} report API-like bursts of identical templates in WildChat-4.8M and restrict their analysis to earlier data. Neither studies length prediction. We measure what the templates do to it.
+
+\paragraph{Which prior evaluations are exposed?} From the descriptions in the cited work, none of the three systems we retrain evaluated on WildChat, so we cannot measure template exposure in their original evaluations from our data, and we do not claim their published rankings would change. LEAP excludes repeated prompts when splitting but does not report the effect of that choice. The exposure risk is therefore shown here for WildChat and LMSYS-Chat-1M under our retraining, not established for other logs or for the original papers' datasets.
+
+\section{Method}
+
+\subsection{Data}
+\textbf{WildChat-4.8M} \citep{zhao2024wildchat} is a log of conversations with OpenAI models. We remove repeated conversation identifiers and keep the most common model, \texttt{gpt-4o-2024-08-06}, because each predictor is meant for one LLM. We sample 60,000 conversations and use the first message and first reply. They run from August 7 to November 20, 2024. \textbf{LMSYS-Chat-1M} \citep{zheng2023lmsys} is handled in the same way with \texttt{vicuna-13b}, giving another 60,000 conversations. The WildChat release we used has 2.87 million distinct conversations. WildChat reply lengths are the token counts recorded in the log; LMSYS replies are counted with the Vicuna tokenizer. We keep the first 8,000 characters of each prompt, which shortens 17\% of the WildChat prompts and almost none of the LMSYS prompts.
+
+We use \emph{opening} for the first 60 characters of a prompt after the normalization below, whether or not it is shared, and \emph{template} for a shared opening; a template is \emph{common} under the threshold below. A \emph{template} is the first 60 characters of a prompt after lowercasing it and replacing everything except the letters a--z and digits with single spaces. Prompts with fewer than 60 characters left have no template (11\% of the WildChat sample and 37\% of the LMSYS sample). A template is \emph{common} if at least 100 conversations in the full log share it. Common templates cover 67\% of our WildChat sample and 14\% of our LMSYS sample. Our WildChat share is higher than the 46\% of the full log because templates are more common in the months and model we selected. The rule is crude, and it ignores letters of other scripts, although 35\% of the WildChat prompts are mostly written in them. Section~\ref{sec:main} checks what this changes. Shared openings are common under other cutoffs too: in the WildChat sample, 73\%, 66\%, 64\% and 52\% of chats share their first 30, 60, 100 and 200 characters with at least nine others. The size of the loss does depend on the cutoff (Section~\ref{sec:defs}).
+
+\subsection{Predictors}
+We use the model classes, optimizers, learning rates and epoch counts from each public repository.
+\begin{itemize}
+\item \textbf{SSJF} \citep{qiu2024ssjf}: BERT \citep{devlin2018bert} regression on reply tokens.
+\item \textbf{LTR} \citep{fu2024ltr}: OPT-125M \citep{zhang2022opt} trained with the ListMLE loss \citep{xia2008listwise}.
+\item \textbf{PARS} \citep{tao2025pars}: BERT trained on pairs with a margin ranking loss.
+\end{itemize}
+We made some changes to fit one GPU with 16\,GB of memory, identical in every condition. LTR input is cut from 2,048 to 512 tokens. We train LTR with its script's defaults, a batch of 64 and exact lengths, while the repository's example commands use a batch of 32 and lengths grouped by ten. SSJF reads the last 512 tokens and PARS the first 128, as in their code; for the prompts we shortened, SSJF therefore sees the end of the shortened text and not the end of the prompt. Because SSJF reads the last 512 tokens, the 60-character opening is in its input only for shorter prompts, so its template recognition, if any, is not simply reading the opening. PARS uses 10 pairs per prompt instead of the 50 in its LMSYS script. SSJF targets are standardized, and it uses the repository's default squared-error loss, although its paper prefers absolute error. As in its paper, SSJF sees only replies between 1 and 512 tokens; this outcome-based filter removes 24.4\% of the WildChat sample and 14.6\% of the LMSYS sample, so SSJF results are on a shorter-reply subset, unlike LTR and PARS. PARS predicts reply length in characters, as its code does.
+
+\subsection{Splits}
+We rank templates by size and divide them between two halves. In the first split we alternate; in the other four, chance decides which of each neighboring pair goes where. Other chats go to a half at random. The test set is 2,000 chats from one half. We compare training sets of 8,000 chats that never contain a test chat:
+\begin{itemize}
+\item \textbf{Random}: drawn from all remaining chats. About two thirds of WildChat test chats then have their opening in the training set.
+\item \textbf{New templates}: drawn only from the other half, so no test opening appears in training.
+\item \textbf{New users}: random, but without any IP address found in the test set (first split only).
+\end{itemize}
+Then the halves swap roles. The test chats are the same in every condition, so differences come from the training data.
+
+\subsection{Score and rules fixed in advance}
+The score is Kendall's $\tau$ between predicted and true length, averaged over both halves. It is 1 for a perfect order and 0 for a random one. The \emph{loss} is the relative fall in $\tau$ from random to new templates.
+
+Before seeing any score we wrote down the decision rule: the effect counts if at least two of three predictors lose 25\% or more. We applied the same rule to LMSYS before reading its data. We amended the plan once, after a first SSJF run scored 0.08 and predicted nearly the same length for every chat. We discarded that run, standardized the SSJF targets, let SSJF read the last 512 tokens as its repository does, scored all predictors in full precision and set a minimum score of 0.2 for a predictor to count. The decision rule did not change.
+
+\subsection{Four further tests}\label{sec:further}
+Once the other results in this paper were known, we added four tests and fixed the rule for each before running it. All use the WildChat sample.
+\begin{itemize}
+\item \textbf{A few examples.} We take the new-template training set of the first split and replace random rows with one or five chats from each common template that occurs in the test set. The effect counts as recognition if five examples win back at least half of the loss for both SSJF and LTR.
+\item \textbf{Other template rules.} We repeat the SSJF comparison with templates defined by the first 30 and the first 200 characters. The result is robust if the loss is at least 25\% under both.
+\item \textbf{A second LLM.} Qwen2.5-1.5B-Instruct \citep{qwen2024qwen25} answers 12,000 of the prompts at temperature 1, with at most 512 new tokens. We use prompts of at most 1,024 tokens; 58\% of them have a common template. We train on 4,000 chats and test on 1,000 per half. Besides SSJF and LTR we test ridge regression from the LLM's hidden state at the last prompt token to log reply length. Its layer and penalty are chosen on a tenth of the training data. The result generalizes if at least two of the three lose 25\% or more.
+\item \textbf{A remedy.} For each opening we keep the mean log length of its $n$ earlier replies and predict $(n\cdot\text{mean}+m\cdot\text{model})/(n+m)$ with $m=1$. LTR and PARS give scores and not lengths, so we first map their ranks within the test set to training lengths. The blend is useful if it beats the frozen model by at least 10\% for both SSJF and LTR when training on the past and testing on the future.
+\end{itemize}
+
+\begin{table}[t]
+\centering\small
+\caption{Status of the tests in the Results section. ``Preset'' means the rule was fixed before seeing scores for that test; ``exploratory'' means it was added while drafting or is a post-hoc check on saved predictions. No test below required new model training beyond the retraining described in the Method.}\label{tab:status}
+\begin{tabular}{lllcc}
+\toprule
+Test & Status & Splits / predictors & Rule & Outcome\\
+\midrule
+New-template loss (WildChat) & Preset & 5 splits, 3 & $\ge$25\% for $\ge$2 & Met (37--48\%)\\
+LMSYS replication & Preset & 1 split, 3 & $\ge$25\% for $\ge$2 & Not met (13--16\%)\\
+Few examples & Preset & 1 split, 2 & $\ge$50\% recovered & Met (66\%, 78\%)\\
+Other template rules & Preset & 1 split, SSJF only & $\ge$25\% at 30 and 200 & Not met (200: 23\%)\\
+Second LLM (Qwen) & Preset & 1 split, 3 & $\ge$25\% for $\ge$2 & Met for SSJF/LTR\\
+Past-to-future blend & Preset & 1 split, 2 & $\ge$10\% gain & Met in $\tau$; LTR interval includes 0\\
+Lookup / pair checks & Exploratory & 5 splits, 3 & --- & Lookup 98--103\%\\
+Script, dose, queue, blend on 5 splits & Exploratory & varies & --- & See text\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results}
+
+\subsection{New templates cost a third to a half of the score}\label{sec:main}
+
+\begin{table}[t]
+\centering\small
+\caption{Rank correlation ($\tau$) with true reply length under random and new-template training. WildChat rows (top) average five splits and give the range over splits. LMSYS rows (bottom) have one split; $\dagger$ marks the range over its two halves. ``Common'' and ``other'' separate test chats with and without a common template.}\label{tab:main}
+\begin{tabular}{lcccccccc}
+\toprule
+& \multicolumn{4}{c}{All test chats} & \multicolumn{2}{c}{Common template} & \multicolumn{2}{c}{Other chats}\\
+\cmidrule(lr){2-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+& Random & New & Loss (\%) & Range & Random & New & Random & New\\
+\midrule
+\rows{tab_main.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:main} gives the main result. In the first WildChat split the losses were 42\% for SSJF, 31\% for LTR and 39\% for PARS, which met the rule. Four more splits gave losses between 34\% and 53\%. The mean over all five is 48\%, 37\% and 43\%.
+
+The loss is concentrated in chats with common templates. For all other chats the average score changes by about 0.01.
+
+Averages hide large differences between halves. Over ten halves per predictor, the loss ranged from 30\% to 73\% for SSJF, 24\% to 45\% for LTR and 13\% to 65\% for PARS. A few large templates dominate each half (the ten largest cover 40\% of the sample), so the result depends on which of them is held out. The direction is stable; the exact size is not.
+
+\paragraph{The loss is larger outside Latin script.} We split the same test chats by the script of the prompt, without retraining. On prompts mostly in Latin script (58\% to 65\% of the test chats) the losses are 37\% for SSJF, 31\% for LTR and 34\% for PARS. On the rest they are 80\%, 91\% and 82\%: with familiar templates $\tau$ is 0.41 to 0.56, and with new ones at most 0.10. A possible reason is that the predictors start from models trained mostly on English text, so they can recognize a template in another script but can judge little else about it. This explanation is untested here, and Latin script is not the same as English. We do not report distinct template counts, sizes or half-level ranges by script group, so the script comparison is descriptive. The averages in Table~\ref{tab:main} mix the two groups.
+
+Two choices in our data preparation do not explain the result. On prompts that we did not shorten, the losses are 47\%, 42\% and 48\%. And when letters of all scripts are kept, 10\% to 13\% of test chats still share an opening with the new-template training set; without those chats the losses are 48\%, 35\% and 43\%. These checks are exploratory.
+
+\paragraph{More training data does not fix it.} We gave SSJF 20,000 training chats, close to the most that the new-template split allows. Its random-split score rose from 0.63 to 0.67. Its new-template score was 0.35, against 0.36 before. The loss was 48\%, compared with 42\% on the same test chats.
+
+\paragraph{Splitting by user does not fix it.} When training excluded every IP address in the test set, scores fell by only 3\% to 7\%. More than 60\% of test chats still had their opening in the training data, because nine of the ten largest templates arrive from more than 20,000 addresses each in the full log.
+
+\paragraph{Removing repeated prompts does not fix it.} We also counted what happens when every training chat whose full prompt matches a test prompt is removed, ignoring case and punctuation. The share of test chats with their opening in the training data falls only from 68\% to 60\% (LTR and PARS) and from 66\% to 64\% (SSJF). Most chats from a template carry different inputs, so exact matching misses them. We did not retrain the predictors for this check.
+
+\subsection{The predictors recognize the template}\label{sec:why}
+
+\begin{table}[t]
+\centering\small
+\caption{WildChat test chats with common templates, mean of five splits. Left: a lookup table that returns the average training length for the template matches the trained models. Right: share of pairs ordered correctly minus share ordered incorrectly, for pairs from different templates and from the same one.}\label{tab:look}
+\begin{tabular}{lcccccc}
+\toprule
+& \multicolumn{2}{c}{$\tau$, random split} & \multicolumn{2}{c}{Pairs, random split} & \multicolumn{2}{c}{Pairs, new templates}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+& Model & Lookup & Different & Same & Different & Same\\
+\midrule
+\rows{tab_look.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=.97\linewidth]{fig_main.pdf}
+\caption{Left: the loss grows with the share of chats from common templates (WildChat, one split). Right: under random splits, predictors order chats from different templates well and chats from the same template poorly (WildChat, five splits).}\label{fig:main}
+\end{figure}
+
+Two checks show what the predictors learn from a random split.
+
+First, we replace the predictor with a lookup table. It returns the average reply length of training chats with the same opening, or the overall average if there are none. On chats with common templates its $\tau$ is between 98\% and 103\% of the trained model's (Table~\ref{tab:look}).
+
+Second, we separate pairs of test chats by whether they share a template. Figure~\ref{fig:main} (right) shows the share of pairs ordered correctly minus the share ordered incorrectly. For pairs from different templates it is 0.72 to 0.79. For pairs from the same template it is 0.12 to 0.22, where zero is chance. The template also carries most of the available signal: it accounts for 84\% of the variance in reply-length rank among these chats. Both checks were added while drafting and are exploratory.
+
+With new templates, the score for pairs from different templates drops to 0.28--0.45, and the score within templates is close to zero. The predictors keep some ability to compare unfamiliar templates, but much less than the random split suggests. We did not estimate an achievable within-template ceiling (for example from multiple sampled replies to the same prompt), so within-template scores of 0.12--0.22 under random splits may partly reflect sampling noise in reply length rather than learnable signal.
+
+\subsection{A few examples win back most of the loss}\label{sec:few}
+
+Holding out templates also changes the mix of training prompts. To separate the two causes, we added a few chats from the test templates and left the rest of the training set almost unchanged. With one chat per template, about 1\% of the training rows, $\tau$ rises from 0.36 to 0.44 for SSJF and from 0.47 to 0.51 for LTR. With five chats per template, about 5\% of the rows, it reaches 0.54 and 0.63, against 0.63 and 0.67 under the random split. Five examples thus win back 66\% of the loss for SSJF and 78\% for LTR, which meets the rule. Most of the loss comes from not having seen the templates. This test uses one split.
+
+\subsection{The size depends on how a template is defined}\label{sec:defs}
+
+\begin{table}[t]
+\centering\small
+\caption{Further WildChat tests, one split each. Top: replies in the log, with other template rules. Bottom: replies generated by Qwen2.5-1.5B-Instruct, with the 60-character rule. The range is over the two halves.}\label{tab:more}
+\begin{tabular}{lcccc}
+\toprule
+& Random & New & Loss (\%) & Range\\
+\midrule
+\rows{tab_more.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+With templates defined by the first 30 characters, SSJF loses 50\% (Table~\ref{tab:more}). With the first 200 characters it loses 23\%, just under the bar, so by our rule the size of the effect is not robust to the definition. The 200-character rule treats prompts that share their first 60 characters but differ before character 200 as different templates. Some closely related prompts then stay on both sides of the split. We ran this test for SSJF only.
+
+\subsection{A second log shows a smaller effect}\label{sec:lmsys}
+
+On LMSYS the losses were 16\%, 15\% and 13\% (Table~\ref{tab:main}). None reached 25\%, so by our own rule the result does not generalize at that size. One half lost 23\% to 31\% and the other 1\% to 3\%, so one split gives only a rough estimate.
+
+Two differences between the logs fit this result. Common templates cover 14\% of the LMSYS sample instead of 67\%. They also say less about length, accounting for 30\% of the variance in rank instead of 84\%. On the few LMSYS chats that do have a common template, scores fell steeply, from 0.42--0.55 to 0.02--0.22.
+
+\subsection{The loss follows the share of templated chats}\label{sec:dose}
+
+After the LMSYS result we ran a follow-up on WildChat. We fixed the share of common-template chats at 0, 20, 40 and 60\% in both training and test data. The loss rose at every step: 3, 15, 29 and 39\% for SSJF, and 1, 17, 30 and 42\% for LTR (Figure~\ref{fig:main}, left). Part of this is arithmetic, because a larger share of the test set is then affected. The practical point is that the share of templates in a log gives a first indication of how far its random-split score can be trusted.
+
+\subsection{A second LLM, and a predictor that reads its hidden state}\label{sec:qwen}
+
+The replies above come from one LLM per log. With replies from Qwen2.5-1.5B-Instruct to the same kind of prompts, SSJF loses 42\% and LTR 39\% (Table~\ref{tab:more}), which meets the rule. The predictor that reads the hidden state behaves differently. It has the highest score under the random split (0.60) and loses only 13\%, about the same in both halves. On chats with common templates it loses 20\%, and on other chats 2\%.
+
+This suggests that hidden states carry information about length that is less tied to familiar templates. It does not show that the hidden state alone explains the difference, because the predictors also differ in model class and training. Our predictor is a linear stand-in and not TRAIL or LEAP. Across all 12,000 prompts, 17\% of replies reached the 512-token limit, which creates ties for LTR and the hidden-state predictor. SSJF drops these replies, as it does elsewhere.
+
+\subsection{Training on the past, testing on the future}\label{sec:time}
+
+A deployed predictor is trained on old traffic and used on new traffic. We trained on the first 80\% of the WildChat sample and tested on the last 20\%, using one test set. SSJF scored 0.39, against 0.59 when training chats came from the whole period. LTR scored 0.54 against 0.64. The predictors were allowed to see old uses of the test templates, but templates change over time: only 22\% (SSJF) and 36\% (LTR) of test chats had an opening that appeared in the past training set. With those openings removed as well, scores were 0.37 and 0.35. For this log, the random split was therefore optimistic even for a service that keeps its traffic. This is one split on a log with strong bursts, and we did not run PARS.
+
+\subsection{Effect on waiting time}\label{sec:queue}
+
+\begin{table}[t]
+\centering\small
+\caption{Average waiting time saved over first-come-first-served (\%), in a simulated single-server queue at 90\% load. ``Perfect'' orders requests by true length.}\label{tab:queue}
+\begin{tabular}{lcccccc}
+\toprule
+& \multicolumn{3}{c}{WildChat} & \multicolumn{3}{c}{LMSYS}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+& Perfect & Random & New templates & Perfect & Random & New templates\\
+\midrule
+\rows{tab_queue.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+We simulate one server at 90\% load that serves one request at a time, with service time proportional to reply tokens and exponential inter-arrival times. Each condition is averaged over 8 repetitions of 4,000 resampled requests from the test chats, ordered by predicted length. On WildChat, new templates reduce the saving from 41\% to 25\% for SSJF, 52\% to 42\% for LTR and 49\% to 39\% for PARS (Table~\ref{tab:queue}). For all three, the saving falls by a smaller share than $\tau$ does. This simulation is also exploratory. On LMSYS the change is at most 2 points (Table~\ref{tab:queue}). We did not study tail latency or fairness, and we did not replay requests in log order. Real servers batch requests (as in Orca and vLLM), so these figures show the direction of the effect and not the saving to expect in production.
+
+\subsection{A running average recovers most of the loss}\label{sec:blend}
+
+\begin{table}[t]
+\centering\small
+\caption{Blending the new-template models with a running average of earlier replies to the same opening. WildChat, mean of five splits. Queue columns give the waiting time saved over first-come-first-served.}\label{tab:blend}
+\begin{tabular}{lcccccc}
+\toprule
+& \multicolumn{3}{c}{$\tau$} & \multicolumn{3}{c}{Waiting time saved (\%)}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+& New & Blend & Random & New & Blend & Random\\
+\midrule
+\rows{tab_blend.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+If the missing ingredient is familiarity with the template, a service can add it without retraining by keeping past reply lengths. The history used here is the earlier replies to the same opening in our sample only, not the full log. When training on the past and testing on the future, the blend raises $\tau$ from 0.39 to 0.50 for SSJF and from 0.54 to 0.64 for LTR, which meets the rule. The weight $m$ matters little: values from 0.3 to 10 give 0.49 to 0.50 and 0.63 to 0.64. The running average alone gives 0.48 and 0.60, so the model still adds something, mainly on chats without a common template. For LTR and PARS, ranks were mapped to lengths using the whole test set, so that version of the blend is not strictly online; a strictly online mapping from past scores only was not recomputed. Table~\ref{tab:blend} reports the blend for new-template models only; running-average-alone and random-split blend rows were not added.
+
+This gain is uncertain for LTR. When we resample templates, the 95\% interval is 0.01 to 0.26 for SSJF and $-0.02$ to 0.20 for LTR. In the simulated queue, the saving rises from 22\% to 33\% for SSJF but only from 44\% to 46\% for LTR.
+
+As an exploratory check (not the preset past-to-future test) we applied the same blend to the new-template models of all five splits (Table~\ref{tab:blend}). It improved the score in all 30 cases (three predictors, five splits, two halves) and brought the queue saving to within one point of the random split. This check is post hoc and should not be read as confirming the preset result, especially for LTR.
+
+These figures assume that every earlier reply is available at once. If a reply can be used only an hour after its request arrived, the past-to-future scores are 0.49 and 0.63. After a day they are 0.42 and 0.60. The history also comes from our sample and not from the full log, so a real service would see more or less of it depending on its traffic.
+
+\section{Recommendations}
+
+For work that evaluates length predictors on chat logs, we suggest five additions. The first, third and fifth need no extra training.
+\begin{enumerate}
+\item Report the share of test prompts whose opening also appears in the training data.
+\item Report a score with whole templates held out, next to the random-split score. The template-held-out score describes new prompts; the random-split score describes the log's own mix of familiar and new prompts. Report templated and other chats separately under both.
+\item Include a template-lookup baseline. If it matches the model, the model has not been shown to learn more than the template.
+\item Hold out several different sets of templates and report the spread. One split can mislead in either direction.
+\item Where timestamps exist, add a time-ordered split (train on the past, test on the future). Section~\ref{sec:time} shows that template turnover can make even a random split optimistic for a continuing service.
+\end{enumerate}
+
+For a service, the practical advice is to keep recent reply lengths for each opening and combine them with the learned model, in line with SageSched \citep{gan2026sagesched}. This is cheap, and in our preset past-to-future test it improved $\tau$ for SSJF and LTR, though the LTR interval includes zero and its queue saving rose only from 44\% to 46\%. Keeping such history has operating costs that depend on deployment: store hashed openings rather than prompt text where possible, keep history per tenant, and set a retention limit. Our results are for single-turn prompts; multi-turn and system-prompt traffic may behave differently.
+
+\section{Limitations}
+
+\textbf{Scope.} We test three prompt-only predictors at reduced training sizes. The second LLM is small, answers WildChat prompts only and was tested on one split with 4,000 training chats. Our hidden-state predictor is a simple stand-in, so its result may not carry over to published systems of that kind.
+\textbf{Language.} The predictors build on models trained mostly on English, and a third of the WildChat prompts are in other scripts. The loss on Latin-script prompts is the better guide for English traffic.
+\textbf{Replication.} Each model was trained once per split and condition, so we do not measure variation between training seeds, and we report split ranges rather than template-level bootstrap intervals for the headline losses. Multi-seed repeats and template-level intervals would require new training and were not run in this text-only revision. We follow the public code but do not reproduce the published scores, which used other LLMs and datasets.
+\textbf{Template rule.} Matching the first 60 characters misses templates that begin with variable text and may join unrelated prompts. The size of the loss depends on the rule, and we checked other rules only for SSJF; running LTR and PARS under the 30- and 200-character rules would require retraining and was deferred. We recommend reporting at least two stated cutoffs rather than treating 60 characters as a default.
+\textbf{What the split changes.} Holding out templates changes the mix of training prompts as well as removing overlap. Section~\ref{sec:few} shows that most of the loss is due to unfamiliar templates, but in one split and for two predictors.
+\textbf{Dependence.} The five WildChat splits reuse one sample of 60,000 chats and a few large templates, so they are not independent, and we report ranges instead of significance tests.
+\textbf{Representativeness.} WildChat was collected through a free public interface and attracts automated use. Commercial traffic may contain more or fewer templates.
+
+\section{Conclusion}
+
+On a log with many repeated prompts, three published reply-length predictors lost 37\% to 48\% of their rank correlation when the test templates were new, and a lookup table matched them when the templates were familiar. On a log with fewer templates the loss was smaller and fell short of our bar, as it did for a stricter template definition (SSJF only) and for a hidden-state predictor in one test, whose advantage we do not attribute to the hidden state alone. Five examples per template recovered most of the loss in one split for two predictors, and a running average of past replies improved the preset past-to-future test, though the LTR interval includes zero. A random-split score mixes recalling known templates with judging new prompts from the log's own mix. Schedulers may need either ability, so evaluations should report template-held-out, random-split and time-ordered scores separately.
+
+\section*{Reproducibility and disclosure}
+The decision rules, amendments, scripts, tables and results are released at \url{https://github.com/berkbtasdemir/template-leakage-paper}. We used SSJF at commit \texttt{4b86686}, LTR at \texttt{13bbf6f} and PARS at \texttt{fd4e125}. WildChat-4.8M and LMSYS-Chat-1M must be obtained from their providers. We redistribute no chat text, and no human annotation was used. An AI assistant was used only to build test environments and run experiments; the study idea and design, analysis, and writing are the author's, and the author is responsible for the content. Funding: none. Competing interests: the author has a commercial interest in LLM gateways.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+\end{document}

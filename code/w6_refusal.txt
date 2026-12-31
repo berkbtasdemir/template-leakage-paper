@@ -1,0 +1,4 @@
+## refusal n=60000 template share 0.47 base 0.016; score = AUC, all | human-like test chats only
+random              nearest-neighbour 0.647 | 0.627  linear text 0.859 | 0.817  simple features 0.862 | 0.825
+user-separated      nearest-neighbour 0.629 | 0.609  linear text 0.852 | 0.805  simple features 0.856 | 0.817
+template-separated  nearest-neighbour 0.627 | 0.620  linear text 0.816 | 0.809  simple features 0.807 | 0.819

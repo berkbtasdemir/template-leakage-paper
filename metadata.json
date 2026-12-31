@@ -1,0 +1,17 @@
+{
+  "title": "Recognizing the Template: How Repeated Prompts Inflate Reply-Length Prediction for LLM Scheduling — code and experiment results",
+  "creators": [
+    { "name": "Tasdemir, Berk Burak", "affiliation": "Independent researcher", "email": "berkt@stanford.edu" }
+  ],
+  "description": "Code, experiment scripts, LaTeX source and per-run results for the study of template leakage in reply-length prediction for LLM scheduling (SSJF, LTR and PARS on WildChat-4.8M and LMSYS-Chat-1M). Chat data are not redistributed; obtain them from their providers. Upstream predictor code is used at pinned commits (SSJF 4b86686, LTR 13bbf6f, PARS fd4e125).",
+  "publication_date": "2026-12-30",
+  "version": "1.0.0",
+  "license": { "id": "MIT" },
+  "access_right": "open",
+  "keywords": ["LLM scheduling", "reply-length prediction", "template leakage", "data leakage", "WildChat", "SSJF", "LTR", "PARS"],
+  "related_identifiers": [
+    { "identifier": "https://github.com/berkbtasdemir/template-leakage-paper", "relation": "isSupplementedBy", "resource_type": "software" }
+  ],
+  "notes": "Paper text and tables: CC BY 4.0. Code and scripts: MIT. An AI assistant was used only to build test environments and run experiments. Funding: none. Competing interests: the author has a commercial interest in LLM gateways.",
+  "upload_type": "dataset"
+}

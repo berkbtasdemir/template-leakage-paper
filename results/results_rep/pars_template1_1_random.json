@@ -1,0 +1,1 @@
+{"name": "pars", "fold": 1, "arm": "random", "mode": "template", "split": 1, "tau": 0.6765468473512588, "tau_human": 0.502091231685658, "tau_template": 0.7101091899106515, "overlap": 0.688, "distinct": 924, "template_share": 0.6815, "sec": 635, "pair_acc": 0.8601596275357499}
